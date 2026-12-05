@@ -1,86 +1,144 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WiFi Guard Max</title><style>
-:root{--bg:#060a14;--card:#0f172a;--card2:#16223b;--border:#233252;--accent:#06b6d4;--accent2:#10b981;--amber:#f59e0b;--red:#ef4444;--text:#f8fafc;--muted:#94a3b8}
+<title>WiFi Guard Ultimate</title><style>
+:root{--bg:#060a14;--card:#0f172a;--card2:#17233d;--border:#233252;--accent:#06b6d4;--accent2:#10b981;--amber:#f59e0b;--red:#ef4444;--text:#f8fafc;--muted:#94a3b8}
 body.t-emerald{--accent:#10b981;--accent2:#34d399}body.t-violet{--accent:#a855f7;--accent2:#ec4899}body.t-gold{--accent:#f59e0b;--accent2:#fb7185}
-*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);padding:14px}
-.hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.brand{display:flex;align-items:center;gap:10px}
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);padding:14px 14px 86px}
+.hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.brand{display:flex;align-items:center;gap:10px}
 .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;color:#060a14;font-weight:900;font-size:18px}
-h1{font-size:19px;font-weight:800}.sub{font-size:11px;color:var(--muted)}.themes{display:flex;gap:6px}.tdot{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
-.hero{background:linear-gradient(180deg,rgba(255,255,255,.04),var(--card));border:1px solid var(--border);border-radius:22px;padding:16px;margin-bottom:12px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.stat{background:rgba(6,10,20,.6);border:1px solid var(--border);border-radius:14px;padding:9px;text-align:center}
-.stat-v{font-size:17px;font-weight:800}.stat-l{font-size:10px;color:var(--muted);margin-top:2px;text-transform:uppercase}
-.traffic{margin-top:10px;background:rgba(6,10,20,.55);border:1px solid var(--border);border-radius:12px;padding:8px 12px;display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
-.row-ctrl{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px}
-.btn{flex:1;padding:11px;border:none;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#060a14;font-weight:800;font-size:13px}
-.btn-sec{padding:10px 12px;border-radius:13px;background:var(--card2);border:1px solid var(--border);color:var(--text);font-size:12px;font-weight:600}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;background:var(--card);border:1px solid var(--border);padding:4px;border-radius:14px;margin-bottom:12px}
-.tab{padding:8px 4px;border:none;border-radius:10px;background:transparent;color:var(--muted);font-size:11px;font-weight:700}.tab.on{background:var(--card2);color:var(--accent)}
-.alert{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);color:var(--amber);border-radius:14px;padding:10px 13px;font-size:12px;font-weight:600;margin-bottom:10px;display:none}
-.search{width:100%;padding:11px 14px;border-radius:14px;background:var(--card);border:1px solid var(--border);color:var(--text);font-size:13px;margin-bottom:10px;outline:none}
-.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:10px}.chip{padding:6px 12px;border-radius:10px;font-size:12px;font-weight:600;background:var(--card);border:1px solid var(--border);color:var(--muted);white-space:nowrap}
-.chip.on{background:var(--card2);border-color:var(--accent);color:var(--accent)}
-.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:13px;margin-bottom:9px;display:flex;align-items:center;gap:11px}
-.ico{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex-shrink:0}
-.mid{flex:1;min-width:0}.title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.badge{font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px}.muted{font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.right-col{text-align:right;flex-shrink:0}.lat{background:var(--card2);color:var(--accent2);padding:4px 8px;border-radius:8px;font-size:11px;font-weight:700}
-.dur{font-size:10.5px;color:var(--accent);font-weight:600;margin-top:4px}.inp{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:11px;padding:10px;color:var(--text);font-size:13px;margin:5px 0 10px}
+h1{font-size:18px;font-weight:800}.sub{font-size:11px;color:var(--muted)}.themes{display:flex;gap:6px}.tdot{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+.box-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:16px;margin-bottom:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.mini{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:10px;text-align:center}
+.mini-v{font-size:17px;font-weight:800}.mini-l{font-size:10px;color:var(--muted);margin-top:2px;text-transform:uppercase}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btn{width:100%;padding:11px;border:none;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#060a14;font-weight:800;font-size:13px}
+.btn-sec{padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--border);color:var(--text);font-size:12px;font-weight:600}
+.dev-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:13px;margin-bottom:9px}
+.dev-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.dev-name{font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
+.badge{font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px}.dev-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.meta-box{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:7px;text-align:center}
+.meta-k{font-size:9.5px;color:var(--muted)}.meta-v{font-size:11.5px;font-weight:700;margin-top:2px}
+.inp{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:11px;padding:10px;color:var(--text);font-size:13px;margin:5px 0 10px}
+.nav{position:fixed;bottom:0;left:0;right:0;background:rgba(15,23,42,.96);backdrop-filter:blur(10px);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 6px;z-index:40}
+.nav-b{background:transparent;border:none;color:var(--muted);font-size:11px;font-weight:700;padding:6px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.nav-b.on{color:var(--accent);background:var(--card2)}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.74);display:none;align-items:flex-end;justify-content:center;z-index:50}.modal-bg.open{display:flex}
 .modal{width:100%;background:var(--card);border-top:1px solid var(--border);border-radius:24px 24px 0 0;padding:20px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.box{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px}
 .ports{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.port-tag{background:var(--card2);border:1px solid var(--accent);color:var(--accent);font-size:11px;font-weight:700;padding:4px 9px;border-radius:8px}
+.sw-row{display:flex;justify-content:space-between;align-items:center}
 </style></head><body>
-<div class="hdr"><div class="brand"><div class="logo">W</div><div><h1>WiFi Guard Max</h1><div class="sub">Native APK • Real-Time</div></div></div>
+<div class="hdr"><div class="brand"><div class="logo">W</div><div><h1>WiFi Guard Ultimate</h1><div class="sub" id="netSub">Connecting...</div></div></div>
 <div class="themes"><div class="tdot" style="background:#06b6d4" data-t=""></div><div class="tdot" style="background:#10b981" data-t="t-emerald"></div><div class="tdot" style="background:#a855f7" data-t="t-violet"></div><div class="tdot" style="background:#f59e0b" data-t="t-gold"></div></div></div>
-<div class="hero"><div id="netTitle" style="font-weight:800;font-size:16px">Scanning Wi-Fi...</div><div id="netSub" class="muted">Detecting gateway</div>
-<div class="stats"><div class="stat"><div id="stOnline" class="stat-v" style="color:var(--accent2)">0</div><div class="stat-l">Online</div></div><div class="stat"><div id="stUnknown" class="stat-v" style="color:var(--amber)">0</div><div class="stat-l">Unknown</div></div><div class="stat"><div id="stPing" class="stat-v" style="color:var(--accent)">--</div><div class="stat-l">Avg Ping</div></div></div>
-<div id="trafficBar" class="traffic"><span>Speed: --</span><span>Session: --</span></div>
-<div class="row-ctrl"><button id="scanBtn" class="btn">Scan Wi-Fi Now</button><button id="routerBtn" class="btn-sec">Router Page</button></div>
-<div class="row-ctrl" style="font-size:11.5px;color:var(--muted)"><label><input id="autoChk" type="checkbox" checked> Auto-Scan (12s)</label><span id="lastScan">--</span></div></div>
-<div class="tabs"><button class="tab on" data-tab="online">Live</button><button class="tab" data-tab="events">Alerts</button><button class="tab" data-tab="history">Offline</button><button class="tab" data-tab="vault">Vault</button></div>
-<div id="paneOnline"><div id="alertBar" class="alert"></div><input id="search" class="search" placeholder="Search IP or name..."><div id="chips" class="chips"></div><div id="list"></div></div>
-<div id="paneEvents" style="display:none"></div><div id="paneHistory" style="display:none"></div>
-<div id="paneVault" style="display:none;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px">
-<h3 style="font-size:15px;margin-bottom:8px">Router &amp; Wi-Fi Password Vault</h3>
-<label class="muted">Wi-Fi Name</label><input id="vWifiName" class="inp"><label class="muted">Wi-Fi Password</label><input id="vWifiPass" class="inp">
-<label class="muted">Admin User</label><input id="vAdminUser" class="inp"><label class="muted">Admin Password</label><input id="vAdminPass" class="inp">
-<button id="vSaveBtn" class="btn" style="width:100%">Save to Vault</button><div id="vMsg" class="muted" style="color:var(--accent2);margin-top:8px"></div></div>
-<div id="modalBg" class="modal-bg"><div class="modal"><div style="display:flex;justify-content:space-between"><h3 id="mTitle">Device</h3><button id="mClose" class="btn-sec">Close</button></div>
-<div class="grid2"><div class="box"><div class="muted">IP</div><div id="mIp" style="font-weight:700"></div></div><div class="box"><div class="muted">Duration</div><div id="mDur" style="font-weight:700;color:var(--accent)"></div></div></div>
-<input id="mNameInp" class="inp" placeholder="Custom device name"><button id="mSaveBtn" class="btn" style="width:100%;margin-bottom:8px">Save Name</button>
-<div style="display:flex;gap:8px"><button id="mTrustBtn" class="btn-sec" style="flex:1"></button><button id="mPortBtn" class="btn-sec" style="flex:1;color:var(--accent)">Scan Ports</button></div>
-<div id="mPorts" class="ports"></div></div></div>
+
+<div id="tabHome">
+  <div class="box-card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div><div id="hSsid" style="font-size:18px;font-weight:800">Scanning...</div><div id="hGw" class="sub">Gateway: --</div></div>
+      <div id="hSig" style="font-size:13px;font-weight:800;color:var(--accent2)">--%</div>
+    </div>
+    <div class="grid3">
+      <div class="mini"><div id="stOn" class="mini-v" style="color:var(--accent2)">0</div><div class="mini-l">Online</div></div>
+      <div class="mini"><div id="stUnk" class="mini-v" style="color:var(--amber)">0</div><div class="mini-l">Unknown</div></div>
+      <div class="mini"><div id="stLink" class="mini-v" style="color:var(--accent)">--</div><div class="mini-l">Link Mbps</div></div>
+    </div>
+    <button id="scanBtn" class="btn" style="margin-top:12px">Scan Wi-Fi Network</button>
+  </div>
+
+  <div class="box-card">
+    <div style="font-size:14px;font-weight:800;margin-bottom:6px">Wi-Fi Speed &amp; Phone Traffic</div>
+    <div class="grid2">
+      <div class="mini"><div id="spMbps" class="mini-v" style="color:var(--accent)">--</div><div class="mini-l">Internet Mbps</div></div>
+      <div class="mini"><div id="spSess" class="mini-v" style="color:var(--accent2)">0 MB</div><div class="mini-l">Phone Session</div></div>
+    </div>
+    <div id="spLive" class="sub" style="margin-top:8px;text-align:center">Live Phone Speed: --</div>
+    <button id="speedBtn" class="btn-sec" style="width:100%;margin-top:10px;color:var(--accent);border-color:var(--accent)">Run Live Speed Test</button>
+  </div>
+
+  <div class="box-card sw-row">
+    <div><div style="font-size:14px;font-weight:800">Background Guard Alerts</div><div class="sub">Notify even when app is minimized/off</div></div>
+    <input id="bgToggle" type="checkbox" style="width:22px;height:22px;accent-color:var(--accent)">
+  </div>
+</div>
+
+<div id="tabDevices" style="display:none">
+  <input id="search" class="inp" placeholder="Search user name or IP..." style="margin-top:0">
+  <div id="devList"></div>
+</div>
+
+<div id="tabAlerts" style="display:none">
+  <div style="font-size:13px;font-weight:800;margin-bottom:8px;color:var(--accent)">Live Join &amp; Leave Notifications</div>
+  <div id="evList"></div>
+  <div style="font-size:13px;font-weight:800;margin:14px 0 8px;color:var(--muted)">Offline History</div>
+  <div id="offList"></div>
+</div>
+
+<div id="tabVault" style="display:none">
+  <div class="box-card">
+    <h3 style="font-size:15px;margin-bottom:8px">Router &amp; Wi-Fi Password Vault</h3>
+    <label class="sub">Wi-Fi Name</label><input id="vWifiName" class="inp"><label class="sub">Wi-Fi Password</label><input id="vWifiPass" class="inp">
+    <label class="sub">Admin User</label><input id="vAdminUser" class="inp"><label class="sub">Admin Password</label><input id="vAdminPass" class="inp">
+    <div style="display:flex;gap:8px"><button id="vSaveBtn" class="btn" style="flex:1">Save Vault</button><button id="routerBtn" class="btn-sec">Open Router</button></div>
+    <div id="vMsg" class="sub" style="color:var(--accent2);margin-top:8px"></div>
+  </div>
+</div>
+
+<div class="nav">
+  <button class="nav-b on" data-t="Home"><span>🏠</span><span>Home</span></button>
+  <button class="nav-b" data-t="Devices"><span>📱</span><span>Devices</span></button>
+  <button class="nav-b" data-t="Alerts"><span>🔔</span><span>Alerts</span></button>
+  <button class="nav-b" data-t="Vault"><span>🔐</span><span>Vault</span></button>
+</div>
+
+<div id="modalBg" class="modal-bg"><div class="modal">
+  <div style="display:flex;justify-content:space-between"><h3 id="mTitle">Device</h3><button id="mClose" class="btn-sec">Close</button></div>
+  <div class="grid2" style="margin:10px 0"><div class="mini"><div class="mini-l">IP</div><div id="mIp" class="mini-v" style="font-size:13px"></div></div><div class="mini"><div class="mini-l">Active Time</div><div id="mDur" class="mini-v" style="font-size:13px;color:var(--accent)"></div></div></div>
+  <input id="mNameInp" class="inp" placeholder="Enter custom user name">
+  <button id="mSaveBtn" class="btn" style="margin-bottom:8px">Save User Name</button>
+  <div style="display:flex;gap:8px"><button id="mTrustBtn" class="btn-sec" style="flex:1"></button><button id="mPortBtn" class="btn-sec" style="flex:1;color:var(--accent)">Scan Ports</button></div>
+  <div id="mPorts" class="ports"></div>
+</div></div>
+
 <script>
-let devices=[],offline=[],events=[],filter='ALL',tab='online',activeDev=null,gwIp='192.168.1.1';
+let devices=[],offline=[],events=[],activeDev=null,gwIp='192.168.1.1';
 document.querySelectorAll('.tdot').forEach(e=>e.onclick=()=>{document.body.className=e.dataset.t;localStorage.setItem('wg_t',e.dataset.t);});
 if(localStorage.getItem('wg_t'))document.body.className=localStorage.getItem('wg_t');
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));['online','events','history','vault'].forEach(p=>document.getElementById('pane'+p[0].toUpperCase()+p.slice(1)).style.display=tab===p?'block':'none');});
+document.querySelectorAll('.nav-b').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.nav-b').forEach(x=>x.classList.toggle('on',x===b));
+  ['Home','Devices','Alerts','Vault'].forEach(p=>document.getElementById('tab'+p).style.display=b.dataset.t===p?'block':'none');
+});
 window.onScanResult=d=>{
   devices=d.devices||[];offline=d.offline||[];events=d.events||[];gwIp=d.gatewayIp||'192.168.1.1';
-  document.getElementById('netTitle').textContent=d.ssid+' ('+d.localIp+')';document.getElementById('netSub').textContent='Gateway: '+gwIp;
-  document.getElementById('lastScan').textContent=d.scannedAt;
-  const unk=devices.filter(x=>!x.trusted).length,avg=devices.length?Math.round(devices.reduce((a,b)=>a+b.latency,0)/devices.length):0;
-  document.getElementById('stOnline').textContent=devices.length;document.getElementById('stUnknown').textContent=unk;document.getElementById('stPing').textContent=avg+'ms';
-  if(d.traffic)document.getElementById('trafficBar').innerHTML=`<span>Speed: ↓${d.traffic.downKbps} KB/s ↑${d.traffic.upKbps} KB/s</span><span>Session: ${d.traffic.sessionMb} MB</span>`;
+  hSsid.textContent=d.ssid||'Wi-Fi';hGw.textContent='Gateway: '+gwIp+' • '+d.scannedAt;netSub.textContent='IP: '+d.localIp;
+  hSig.textContent=(d.sigPct||0)+'% Signal';stOn.textContent=devices.length;
+  stUnk.textContent=devices.filter(x=>!x.trusted).length;stLink.textContent=(d.linkMbps||0);
+  bgToggle.checked=!!d.bgActive;
+  if(d.traffic){spSess.textContent=d.traffic.sessionMb+' MB';spLive.textContent=`Live Phone Speed: ↓${d.traffic.downKbps} KB/s ↑${d.traffic.upKbps} KB/s`;}
   if(d.vault){vWifiName.value=d.vault.wifiName||'';vWifiPass.value=d.vault.wifiPass||'';vAdminUser.value=d.vault.adminUser||'admin';vAdminPass.value=d.vault.adminPass||'';}
-  alertBar.style.display=unk>0?'block':'none';alertBar.textContent=`Alert: ${unk} unknown device(s) online!`;
-  scanBtn.disabled=false;scanBtn.textContent='Scan Wi-Fi Now';render();
+  scanBtn.disabled=false;scanBtn.textContent='Scan Wi-Fi Network';render();
 };
-window.onPortResult=p=>{mPorts.innerHTML=p.length?p.map(x=>`<span class="port-tag">${x.port} (${x.service})</span>`).join(''):'<span class="muted">No common open ports.</span>';};
+window.onSpeedResult=s=>{spMbps.textContent=s.mbps+' Mbps';speedBtn.disabled=false;speedBtn.textContent='Run Live Speed Test (Ping: '+s.ping+'ms)';};
+window.onPortResult=p=>{mPorts.innerHTML=p.length?p.map(x=>`<span class="port-tag">${x.port} (${x.service})</span>`).join(''):'<span class="sub">No open ports.</span>';};
 function render(){
   const q=search.value.toLowerCase();
-  const rows=devices.filter(d=>(filter==='ALL'||(filter==='UNKNOWN'?!d.trusted:d.type===filter))&&(!q||d.displayName.toLowerCase().includes(q)||d.ip.includes(q)));
-  list.innerHTML=rows.map(d=>`<div class="card" onclick="openM('${d.ip}')"><div class="ico" style="background:var(--card2);color:var(--accent)">${d.type.slice(0,2)}</div><div class="mid"><div class="title">${d.displayName}${d.isGateway?'<span class="badge" style="background:rgba(16,185,129,.2);color:var(--accent2)">ROUTER</span>':!d.trusted?'<span class="badge" style="background:rgba(245,158,11,.2);color:var(--amber)">NEW</span>':''}</div><div class="muted">${d.ip} • Since ${d.firstSeenStr}</div></div><div class="right-col"><div class="lat">${d.latency} ms</div><div class="dur">${d.duration}</div></div></div>`).join('')||'<div class="card">No devices</div>';
-  paneEvents.innerHTML=events.map(e=>`<div class="card"><div class="mid"><div class="title">${e.kind}: ${e.name}</div><div class="muted">${e.time}</div></div></div>`).join('')||'<div class="card">No events yet</div>';
-  paneHistory.innerHTML=offline.map(h=>`<div class="card"><div class="mid"><div class="title">${h.displayName}</div><div class="muted">${h.ip} • ${h.lastSeenStr}</div></div><div class="dur">${h.ago}</div></div>`).join('')||'<div class="card">No offline history</div>';
+  const rows=devices.filter(d=>!q||d.displayName.toLowerCase().includes(q)||d.ip.includes(q));
+  devList.innerHTML=rows.map(d=>`<div class="dev-card" onclick="openM('${d.ip}')">
+    <div class="dev-top"><div class="dev-name">${d.displayName}${d.isGateway?'<span class="badge" style="background:rgba(16,185,129,.2);color:var(--accent2)">ROUTER</span>':d.isThisDevice?'<span class="badge" style="background:rgba(6,182,212,.2);color:var(--accent)">YOU</span>':!d.trusted?'<span class="badge" style="background:rgba(245,158,11,.2);color:var(--amber)">NEW</span>':''}</div><span class="sub">Since ${d.firstSeenStr}</span></div>
+    <div class="dev-meta">
+      <div class="meta-box"><div class="meta-k">IP Address</div><div class="meta-v">${d.ip}</div></div>
+      <div class="meta-box"><div class="meta-k">Using For</div><div class="meta-v" style="color:var(--accent)">${d.duration}</div></div>
+      <div class="meta-box"><div class="meta-k">Ping / Status</div><div class="meta-v" style="color:var(--accent2)">${d.latency}ms (${d.quality})</div></div>
+    </div></div>`).join('')||'<div class="box-card">No devices found</div>';
+  evList.innerHTML=events.map(e=>`<div class="dev-card"><div class="dev-top"><b>${e.kind==='JOIN'?'🟢 Joined:':'🔴 Left:'} ${e.name}</b><span class="sub">${e.time}</span></div></div>`).join('')||'<div class="box-card">No alerts yet</div>';
+  offList.innerHTML=offline.map(h=>`<div class="dev-card"><div class="dev-top"><b>${h.displayName}</b><span class="sub">${h.ago}</span></div><div class="sub">${h.ip} • Last seen ${h.lastSeenStr}</div></div>`).join('')||'<div class="box-card">No offline history</div>';
 }
 function openM(ip){activeDev=devices.find(d=>d.ip===ip);if(!activeDev)return;mTitle.textContent=activeDev.displayName;mIp.textContent=activeDev.ip;mDur.textContent=activeDev.duration;mNameInp.value=activeDev.customName||activeDev.rawName;mTrustBtn.textContent=activeDev.trusted?'Mark Unknown':'Mark Trusted';mPorts.innerHTML='';modalBg.classList.add('open');}
 function doScan(){scanBtn.disabled=true;scanBtn.textContent='Scanning...';AndroidBridge.startScan();}
 scanBtn.onclick=doScan;search.oninput=render;routerBtn.onclick=()=>AndroidBridge.openUrl('http://'+gwIp);
+speedBtn.onclick=()=>{speedBtn.disabled=true;speedBtn.textContent='Testing Speed...';AndroidBridge.runSpeedTest();};
+bgToggle.onchange=()=>AndroidBridge.toggleBg(bgToggle.checked);
 mClose.onclick=()=>modalBg.classList.remove('open');
 mSaveBtn.onclick=()=>{AndroidBridge.saveDevice(activeDev.key,mNameInp.value,-1);modalBg.classList.remove('open');};
 mTrustBtn.onclick=()=>{AndroidBridge.saveDevice(activeDev.key,'',activeDev.trusted?0:1);modalBg.classList.remove('open');};
-mPortBtn.onclick=()=>{mPorts.innerHTML='<span class="muted">Scanning...</span>';AndroidBridge.scanPorts(activeDev.ip);};
-vSaveBtn.onclick=()=>{AndroidBridge.saveVault(vWifiName.value,vWifiPass.value,vAdminUser.value,vAdminPass.value);vMsg.textContent='Saved!';};
-doScan();setInterval(()=>{if(autoChk.checked)doScan();},12000);
+mPortBtn.onclick=()=>{mPorts.innerHTML='<span class="sub">Scanning...</span>';AndroidBridge.scanPorts(activeDev.ip);};
+vSaveBtn.onclick=()=>{AndroidBridge.saveVault(vWifiName.value,vWifiPass.value,vAdminUser.value,vAdminPass.value);vMsg.textContent='Vault Saved!';};
+doScan();setInterval(()=>doScan(),15000);
 </script></body></html>
