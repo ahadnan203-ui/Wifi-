@@ -34,9 +34,17 @@ object WifiEngine {
         return when { h > 0 -> "${h}h ${m}m"; m > 0 -> "${m}m ${r}s"; else -> "${r}s" }
     }
 
+    private fun realPing(ip: String): Boolean {
+        return try {
+            val p = ProcessBuilder("ping", "-c", "1", "-W", "1", ip).redirectErrorStream(true).start()
+            val done = p.waitFor(1300, TimeUnit.MILLISECONDS)
+            if (!done) { p.destroyForcibly(); false } else p.exitValue() == 0
+        } catch (_: Exception) { false }
+    }
+
     fun pushAlert(ctx: Context, title: String, msg: String) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val ch = "wg_alerts_v2"
+        val ch = "wg_alerts_v3"
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel(ch, "WiFi Join/Leave Alerts", NotificationManager.IMPORTANCE_HIGH))
         }
@@ -52,16 +60,14 @@ object WifiEngine {
         val trusted = JSONObject(prefs.getString("trusted", "{}") ?: "{}")
         val arr = prev.optJSONArray("devices") ?: JSONArray()
         for (i in 0 until arr.length()) {
-            val d = arr.getJSONObject(i)
-            val key = d.getString("key")
+            val d = arr.getJSONObject(i); val key = d.getString("key")
             val cName = names.optString(key, "")
-            d.put("customName", cName)
-            d.put("displayName", cName.ifBlank { d.getString("rawName") })
+            d.put("customName", cName); d.put("displayName", cName.ifBlank { d.getString("rawName") })
             if (trusted.has(key)) d.put("trusted", trusted.getBoolean(key))
         }
+        prev.put("bgActive", prefs.getBoolean("bgActive", false))
         prev.put("vault", JSONObject(prefs.getString("vault", "{}") ?: "{}"))
-        lastResult = prev
-        return prev
+        lastResult = prev; return prev
     }
 
     @Synchronized
@@ -73,10 +79,8 @@ object WifiEngine {
         @Suppress("DEPRECATION") val info = wm.connectionInfo
         @Suppress("DEPRECATION") val rawSsid = info?.ssid?.replace("\"", "") ?: "Wi-Fi"
         val ssid = if (rawSsid == "<unknown ssid>") "Connected Wi-Fi" else rawSsid
-        val linkMbps = info?.linkSpeed ?: 0
-        val rssi = info?.rssi ?: -65
+        val linkMbps = info?.linkSpeed ?: 0; val rssi = info?.rssi ?: -65
         val sigPct = ((rssi + 100) * 2).coerceIn(0, 100)
-
         val lip = intToIp(dhcp.ipAddress); val gw = intToIp(dhcp.gateway)
         val prefix = lip.substringBeforeLast(".")
         val names = JSONObject(prefs.getString("names", "{}") ?: "{}")
@@ -87,14 +91,13 @@ object WifiEngine {
 
         val futures = (1..254).map { h ->
             pool.submit(Callable<JSONObject?> {
-                val ip = "$prefix.$h"
-                val isMe = ip == lip; val isGw = ip == gw
+                val ip = "$prefix.$h"; val isMe = ip == lip; val isGw = ip == gw
                 if (lip == "0.0.0.0") return@Callable null
                 val t0 = System.currentTimeMillis()
-                var ok = isMe
-                if (!ok) ok = runCatching { InetAddress.getByName(ip).isReachable(260) }.getOrDefault(false)
+                var ok = isMe || realPing(ip)
+                if (!ok) ok = runCatching { InetAddress.getByName(ip).isReachable(220) }.getOrDefault(false)
                 if (!ok) {
-                    for (p in intArrayOf(80, 443, 53, 8080)) {
+                    for (p in intArrayOf(80, 443, 53, 8080, 62078)) {
                         ok = runCatching { Socket().use { it.connect(InetSocketAddress(ip, p), 160) }; true }.getOrDefault(false)
                         if (ok) break
                     }
@@ -119,8 +122,7 @@ object WifiEngine {
             val ip = d.getString("ip")
             val sObj = sessions.optJSONObject(ip)?.takeIf { now - it.optLong("last", 0) <= 120_000L } ?: JSONObject().put("first", now)
             sObj.put("last", now); sessions.put(ip, sObj)
-            val cName = names.optString(ip, "")
-            val disp = cName.ifBlank { d.getString("rawName") }
+            val cName = names.optString(ip, ""); val disp = cName.ifBlank { d.getString("rawName") }
             val isTr = if (trusted.has(ip)) trusted.getBoolean(ip) else (d.getBoolean("isGateway") || d.getBoolean("isThisDevice"))
             val type = when {
                 d.getBoolean("isGateway") -> "ROUTER"
@@ -130,9 +132,8 @@ object WifiEngine {
                 else -> "OTHER"
             }
             val lat = d.getLong("latency")
-            val quality = when { lat <= 15 -> "Fast"; lat <= 60 -> "Good"; else -> "Busy" }
             d.put("key", ip); d.put("customName", cName); d.put("displayName", disp); d.put("type", type)
-            d.put("trusted", isTr); d.put("quality", quality)
+            d.put("trusted", isTr); d.put("quality", when { lat <= 25 -> "Fast"; lat <= 80 -> "Good"; else -> "Busy" })
             d.put("duration", fmtDur((now - sObj.getLong("first")) / 1000))
             d.put("firstSeenStr", tf.format(Date(sObj.getLong("first"))))
             onlineMap[ip] = disp
@@ -160,9 +161,7 @@ object WifiEngine {
         val offArr = JSONArray()
         history.keys().forEach { k ->
             if (!onlineMap.containsKey(k)) {
-                val h = history.getJSONObject(k)
-                h.put("ago", fmtDur((now - h.optLong("last", now)) / 1000) + " ago")
-                offArr.put(h)
+                val h = history.getJSONObject(k); h.put("ago", fmtDur((now - h.optLong("last", now)) / 1000) + " ago"); offArr.put(h)
             }
         }
         prefs.edit().putString("sessions", sessions.toString()).putString("history", history.toString()).putString("events", events.toString()).apply()
@@ -171,7 +170,7 @@ object WifiEngine {
         val curRx = TrafficStats.getTotalRxBytes().coerceAtLeast(0L); val curTx = TrafficStats.getTotalTxBytes().coerceAtLeast(0L)
         val dKbps = (((curRx - lastRx) / 1024.0) / dt).coerceAtLeast(0.0)
         val uKbps = (((curTx - lastTx) / 1024.0) / dt).coerceAtLeast(0.0)
-        val sMb = ((curRx - baseRx) + (txDiff(curTx))) / (1024.0 * 1024.0)
+        val sMb = ((curRx - baseRx) + (curTx - baseTx).coerceAtLeast(0L)) / (1024.0 * 1024.0)
         lastRx = curRx; lastTx = curTx; lastTs = now
 
         val out = JSONObject().apply {
@@ -182,11 +181,8 @@ object WifiEngine {
             put("vault", JSONObject(prefs.getString("vault", "{}") ?: "{}"))
             put("traffic", JSONObject().put("downKbps", String.format("%.1f", dKbps)).put("upKbps", String.format("%.1f", uKbps)).put("sessionMb", String.format("%.2f", sMb)))
         }
-        lastResult = out
-        return out
+        lastResult = out; return out
     }
-
-    private fun txDiff(curTx: Long) = (curTx - baseTx).coerceAtLeast(0L)
 }
 
 class GuardService : Service() {
@@ -195,17 +191,13 @@ class GuardService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val ch = "wg_bg_service"
-        if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(ch, "Background Wi-Fi Guard", NotificationManager.IMPORTANCE_LOW))
-        }
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(ch, "Background Wi-Fi Guard", NotificationManager.IMPORTANCE_LOW))
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, ch) else Notification.Builder(this)
         val notif = b.setContentTitle("WiFi Guard Ultimate Active").setContentText("Monitoring Wi-Fi connections in background").setSmallIcon(android.R.drawable.ic_dialog_info).build()
-        if (Build.VERSION.SDK_INT >= 34) startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        else startForeground(1, notif)
-
+        if (Build.VERSION.SDK_INT >= 34) startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(1, notif)
         if (exec == null) {
             exec = Executors.newSingleThreadScheduledExecutor().apply {
-                scheduleWithFixedDelay({ runCatching { WifiEngine.scan(applicationContext, true) } }, 5, 20, TimeUnit.SECONDS)
+                scheduleWithFixedDelay({ runCatching { WifiEngine.scan(applicationContext, true) } }, 5, 18, TimeUnit.SECONDS)
             }
         }
         return START_STICKY
@@ -218,8 +210,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val web = WebView(this).apply {
-            setBackgroundColor(0xFF060A14.toInt())
-            settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+            setBackgroundColor(0xFF060A14.toInt()); settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             addJavascriptInterface(WifiBridge(this@MainActivity, this), "AndroidBridge")
             loadUrl("file:///android_asset/index.html")
         }
@@ -235,89 +226,52 @@ class WifiBridge(private val ctx: Context, private val web: WebView) {
     private val prefs = ctx.getSharedPreferences("wg_prefs", Context.MODE_PRIVATE)
     private val exec = Executors.newCachedThreadPool()
 
-    @JavascriptInterface
-    fun startScan() {
-        exec.execute {
-            val out = WifiEngine.scan(ctx, true)
-            web.post { web.evaluateJavascript("window.onScanResult($out)", null) }
-        }
-    }
+    @JavascriptInterface fun startScan() { exec.execute { val out = WifiEngine.scan(ctx, true); web.post { web.evaluateJavascript("window.onScanResult($out)", null) } } }
+    @JavascriptInterface fun testAlert() { WifiEngine.pushAlert(ctx, "Test Alert Working!", "WiFi Guard notifications are active.") }
 
-    @JavascriptInterface
-    fun runSpeedTest() {
+    @JavascriptInterface fun runSpeedTest() {
         exec.execute {
-            val t0 = System.currentTimeMillis()
             var mbps = 0.0; var pingMs = 0L
             runCatching {
                 val p0 = System.currentTimeMillis()
-                (URL("https://www.google.com/generate_204").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 3000; readTimeout = 3000; responseCode
-                }.disconnect()
+                (URL("https://www.google.com/generate_204").openConnection() as HttpURLConnection).apply { connectTimeout = 3000; readTimeout = 3000; responseCode }.disconnect()
                 pingMs = (System.currentTimeMillis() - p0).coerceAtLeast(1L)
-
-                val conn = (URL("https://speed.cloudflare.com/__down?bytes=1500000").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 4000; readTimeout = 6000
-                }
-                val d0 = System.currentTimeMillis()
-                val buf = ByteArray(8192); var total = 0L
-                conn.inputStream.use { inp ->
-                    while (true) {
-                        val n = inp.read(buf); if (n <= 0) break; total += n
-                    }
-                }
-                conn.disconnect()
-                val sec = ((System.currentTimeMillis() - d0).coerceAtLeast(100L)) / 1000.0
-                mbps = (total * 8.0) / (sec * 1_000_000.0)
+                val conn = (URL("https://speed.cloudflare.com/__down?bytes=1500000").openConnection() as HttpURLConnection).apply { connectTimeout = 4000; readTimeout = 6000 }
+                val d0 = System.currentTimeMillis(); val buf = ByteArray(8192); var total = 0L
+                conn.inputStream.use { inp -> while (true) { val n = inp.read(buf); if (n <= 0) break; total += n } }; conn.disconnect()
+                mbps = (total * 8.0) / (((System.currentTimeMillis() - d0).coerceAtLeast(100L) / 1000.0) * 1_000_000.0)
             }
             val res = JSONObject().put("mbps", String.format("%.1f", mbps)).put("ping", pingMs)
             web.post { web.evaluateJavascript("window.onSpeedResult($res)", null) }
         }
     }
 
-    @JavascriptInterface
-    fun toggleBg(enable: Boolean) {
+    @JavascriptInterface fun toggleBg(enable: Boolean) {
         prefs.edit().putBoolean("bgActive", enable).apply()
         val intent = Intent(ctx, GuardService::class.java)
-        if (enable) {
-            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(intent) else ctx.startService(intent)
-        } else ctx.stopService(intent)
-        val out = WifiEngine.rebuildInstant(ctx)
-        web.post { web.evaluateJavascript("window.onScanResult($out)", null) }
+        if (enable) { if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(intent) else ctx.startService(intent) } else ctx.stopService(intent)
+        val out = WifiEngine.rebuildInstant(ctx); web.post { web.evaluateJavascript("window.onScanResult($out)", null) }
     }
 
-    @JavascriptInterface
-    fun scanPorts(ip: String) {
+    @JavascriptInterface fun scanPorts(ip: String) {
         exec.execute {
             val ports = mapOf(21 to "FTP", 22 to "SSH", 53 to "DNS", 80 to "HTTP", 443 to "HTTPS", 445 to "SMB", 554 to "RTSP Cam", 8080 to "WebAdmin")
             val res = JSONArray()
-            ports.forEach { (p, name) ->
-                if (runCatching { Socket().use { it.connect(InetSocketAddress(ip, p), 240) }; true }.getOrDefault(false)) {
-                    res.put(JSONObject().put("port", p).put("service", name))
-                }
-            }
+            ports.forEach { (p, name) -> if (runCatching { Socket().use { it.connect(InetSocketAddress(ip, p), 240) }; true }.getOrDefault(false)) res.put(JSONObject().put("port", p).put("service", name)) }
             web.post { web.evaluateJavascript("window.onPortResult($res)", null) }
         }
     }
 
-    @JavascriptInterface
-    fun saveDevice(key: String, name: String, trustedVal: Int) {
-        val names = JSONObject(prefs.getString("names", "{}") ?: "{}")
-        val tr = JSONObject(prefs.getString("trusted", "{}") ?: "{}")
-        if (name.isNotBlank()) names.put(key, name)
-        if (trustedVal >= 0) tr.put(key, trustedVal == 1)
+    @JavascriptInterface fun saveDevice(key: String, name: String, trustedVal: Int) {
+        val names = JSONObject(prefs.getString("names", "{}") ?: "{}"); val tr = JSONObject(prefs.getString("trusted", "{}") ?: "{}")
+        if (name.isNotBlank()) names.put(key, name); if (trustedVal >= 0) tr.put(key, trustedVal == 1)
         prefs.edit().putString("names", names.toString()).putString("trusted", tr.toString()).apply()
-        val out = WifiEngine.rebuildInstant(ctx)
-        web.post { web.evaluateJavascript("window.onScanResult($out)", null) }
+        val out = WifiEngine.rebuildInstant(ctx); web.post { web.evaluateJavascript("window.onScanResult($out)", null) }
     }
 
-    @JavascriptInterface
-    fun saveVault(wName: String, wPass: String, aUser: String, aPass: String) {
-        val v = JSONObject().put("wifiName", wName).put("wifiPass", wPass).put("adminUser", aUser).put("adminPass", aPass)
-        prefs.edit().putString("vault", v.toString()).apply()
+    @JavascriptInterface fun saveVault(wName: String, wPass: String, aUser: String, aPass: String) {
+        prefs.edit().putString("vault", JSONObject().put("wifiName", wName).put("wifiPass", wPass).put("adminUser", aUser).put("adminPass", aPass).toString()).apply()
     }
 
-    @JavascriptInterface
-    fun openUrl(url: String) {
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
+    @JavascriptInterface fun openUrl(url: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }

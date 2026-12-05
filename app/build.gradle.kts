@@ -1,7 +1,7 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.example.wifiguard"; compileSdk = 35
-    defaultConfig { applicationId = "com.adnan.netguard.pro"; minSdk = 24; targetSdk = 35; versionCode = 2; versionName = "2.0" }
+    defaultConfig { applicationId = "com.adnan.netguard.pro"; minSdk = 24; targetSdk = 35; versionCode = 3; versionName = "2.1" }
     signingConfigs {
         create("release") {
             storeFile = file("release.jks"); storePassword = "123456"
