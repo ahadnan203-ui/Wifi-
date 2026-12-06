@@ -8,6 +8,7 @@ import android.content.pm.*
 import android.net.*
 import android.net.wifi.WifiManager
 import android.os.*
+import android.util.Base64
 import android.webkit.*
 import org.json.*
 import java.net.*
@@ -17,7 +18,7 @@ import java.util.*
 import java.util.concurrent.*
 
 object WifiEngine {
-    private val pool = Executors.newFixedThreadPool(48)
+    private val pool = Executors.newFixedThreadPool(32)
     private var prevOnline: MutableMap<String, String>? = null
     private var baseRx = TrafficStats.getTotalRxBytes().coerceAtLeast(0L)
     private var baseTx = TrafficStats.getTotalTxBytes().coerceAtLeast(0L)
@@ -34,14 +35,6 @@ object WifiEngine {
         return when { h > 0 -> "${h}h ${m}m"; m > 0 -> "${m}m ${r}s"; else -> "${r}s" }
     }
 
-    private fun realPing(ip: String): Boolean {
-        return try {
-            val p = ProcessBuilder("ping", "-c", "1", "-W", "1", ip).redirectErrorStream(true).start()
-            val done = p.waitFor(1300, TimeUnit.MILLISECONDS)
-            if (!done) { p.destroyForcibly(); false } else p.exitValue() == 0
-        } catch (_: Exception) { false }
-    }
-
     fun pushAlert(ctx: Context, title: String, msg: String) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val ch = "wg_alerts_v3"
@@ -51,6 +44,49 @@ object WifiEngine {
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, ch) else Notification.Builder(ctx)
         b.setContentTitle(title).setContentText(msg).setSmallIcon(android.R.drawable.ic_dialog_info).setAutoCancel(true)
         nm.notify((System.currentTimeMillis() % 9999).toInt() + 10, b.build())
+    }
+
+    private fun fetchFromNetisRouter(gw: String, adminPass: String): Pair<String, List<JSONObject>> {
+        if (gw == "0.0.0.0") return "NO_GW" to emptyList()
+        return try {
+            val b64Pass = if (adminPass.isEmpty()) "" else Base64.encodeToString(adminPass.toByteArray(), Base64.NO_WRAP)
+            val c1 = (URL("http://$gw/cgi-bin/login.cgi").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; doOutput = true; connectTimeout = 2500; readTimeout = 2500
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            }
+            c1.outputStream.use { it.write("password=${URLEncoder.encode(b64Pass, "UTF-8")}".toByteArray()) }
+            val cookies = c1.headerFields["Set-Cookie"]?.joinToString("; ") { it.substringBefore(";") } ?: ""
+            val loginResp = c1.inputStream.bufferedReader().readText()
+            c1.disconnect()
+            if (!loginResp.contains("SUCCESS")) return "AUTH_FAIL" to emptyList()
+
+            val c2 = (URL("http://$gw/cgi-bin/skk_get.cgi").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; doOutput = true; connectTimeout = 3000; readTimeout = 3000
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                if (cookies.isNotBlank()) setRequestProperty("Cookie", cookies)
+            }
+            c2.outputStream.use { it.write("mode_name=skk_get&wl_link=0&app=routerState".toByteArray()) }
+            val raw = c2.inputStream.bufferedReader().readText().trim()
+            c2.disconnect()
+
+            val json = JSONObject(raw)
+            val arpList = json.optJSONArray("arpList") ?: return "OK" to emptyList()
+            val out = mutableListOf<JSONObject>()
+            for (i in 0 until arpList.length()) {
+                val item = arpList.getJSONObject(i)
+                val ip = item.optString("arp_ip", "")
+                val mac = item.optString("arp_mac", "").uppercase()
+                val b64Host = item.optString("arp_host_name", "")
+                val name = if (b64Host.isBlank() || b64Host == "Kg==") "Connected Device"
+                else runCatching { String(Base64.decode(b64Host, Base64.DEFAULT)).trim() }.getOrDefault("Connected Device").ifBlank { "Connected Device" }
+                if (ip.isNotBlank()) {
+                    out.add(JSONObject().put("ip", ip).put("mac", mac).put("rawName", name).put("latency", 4L).put("isGateway", false).put("isThisDevice", false))
+                }
+            }
+            "OK" to out
+        } catch (_: Exception) {
+            "ERR" to emptyList()
+        }
     }
 
     fun rebuildInstant(ctx: Context): JSONObject {
@@ -82,62 +118,62 @@ object WifiEngine {
         val linkMbps = info?.linkSpeed ?: 0; val rssi = info?.rssi ?: -65
         val sigPct = ((rssi + 100) * 2).coerceIn(0, 100)
         val lip = intToIp(dhcp.ipAddress); val gw = intToIp(dhcp.gateway)
-        val prefix = lip.substringBeforeLast(".")
+
         val names = JSONObject(prefs.getString("names", "{}") ?: "{}")
         val trusted = JSONObject(prefs.getString("trusted", "{}") ?: "{}")
         val sessions = JSONObject(prefs.getString("sessions", "{}") ?: "{}")
         val history = JSONObject(prefs.getString("history", "{}") ?: "{}")
         val events = JSONArray(prefs.getString("events", "[]") ?: "[]")
+        val vault = JSONObject(prefs.getString("vault", "{}") ?: "{}")
+        val adminPass = vault.optString("adminPass", "")
 
-        val futures = (1..254).map { h ->
-            pool.submit(Callable<JSONObject?> {
-                val ip = "$prefix.$h"; val isMe = ip == lip; val isGw = ip == gw
-                if (lip == "0.0.0.0") return@Callable null
-                val t0 = System.currentTimeMillis()
-                var ok = isMe || realPing(ip)
-                if (!ok) ok = runCatching { InetAddress.getByName(ip).isReachable(220) }.getOrDefault(false)
-                if (!ok) {
-                    for (p in intArrayOf(80, 443, 53, 8080, 62078)) {
-                        ok = runCatching { Socket().use { it.connect(InetSocketAddress(ip, p), 160) }; true }.getOrDefault(false)
-                        if (ok) break
-                    }
-                }
-                if (!ok) return@Callable null
-                val lat = if (isMe) 0L else (System.currentTimeMillis() - t0).coerceAtLeast(1L)
-                val host = runCatching { InetAddress.getByName(ip).canonicalHostName }.getOrDefault(ip)
-                    .takeIf { it.isNotBlank() && it != ip }
-                    ?: when { isGw -> "Wi-Fi Router"; isMe -> "${Build.MANUFACTURER} ${Build.MODEL}"; else -> "Connected Device" }
-                JSONObject().apply { put("ip", ip); put("rawName", host); put("latency", lat); put("isGateway", isGw); put("isThisDevice", isMe) }
-            })
+        val (routerStatus, routerDevices) = fetchFromNetisRouter(gw, adminPass)
+        val found = mutableListOf<JSONObject>()
+
+        if (gw != "0.0.0.0") {
+            found.add(JSONObject().put("ip", gw).put("mac", "Router").put("rawName", "Netis Wi-Fi Router").put("latency", 2L).put("isGateway", true).put("isThisDevice", false))
         }
+        for (rd in routerDevices) {
+            val ip = rd.getString("ip")
+            if (ip == gw) continue
+            if (ip == lip) {
+                rd.put("isThisDevice", true); rd.put("latency", 0L)
+                if (rd.getString("rawName") == "Connected Device") rd.put("rawName", "${Build.MANUFACTURER}${Build.MODEL}")
+            }
+            found.add(rd)
+        }
+        if (lip != "0.0.0.0" && found.none { it.getString("ip") == lip }) {
+            found.add(JSONObject().put("ip", lip).put("mac", "This Device").put("rawName", "${Build.MANUFACTURER}${Build.MODEL}").put("latency", 0L).put("isGateway", false).put("isThisDevice", true))
+        }
+
+        val sorted = found.sortedWith(compareByDescending<JSONObject> { it.getBoolean("isGateway") }
+            .thenByDescending { it.getBoolean("isThisDevice") }
+            .thenBy { it.getString("ip").substringAfterLast(".").toIntOrNull() ?: 999 })
 
         val arr = JSONArray(); val onlineMap = mutableMapOf<String, String>()
         val tf = SimpleDateFormat("hh:mm a", Locale.getDefault())
-        val found = futures.mapNotNull { runCatching { it.get() }.getOrNull() }
-            .sortedWith(compareByDescending<JSONObject> { it.getBoolean("isGateway") }
-                .thenByDescending { it.getBoolean("isThisDevice") }
-                .thenBy { it.getString("ip").substringAfterLast(".").toIntOrNull() ?: 999 })
 
-        for (d in found) {
-            val ip = d.getString("ip")
-            val sObj = sessions.optJSONObject(ip)?.takeIf { now - it.optLong("last", 0) <= 120_000L } ?: JSONObject().put("first", now)
-            sObj.put("last", now); sessions.put(ip, sObj)
-            val cName = names.optString(ip, ""); val disp = cName.ifBlank { d.getString("rawName") }
-            val isTr = if (trusted.has(ip)) trusted.getBoolean(ip) else (d.getBoolean("isGateway") || d.getBoolean("isThisDevice"))
+        for (d in sorted) {
+            val ip = d.getString("ip"); val mac = d.getString("mac")
+            val key = if (mac.contains(":")) mac else ip
+            val sObj = sessions.optJSONObject(key)?.takeIf { now - it.optLong("last", 0) <= 120_000L } ?: JSONObject().put("first", now)
+            sObj.put("last", now); sessions.put(key, sObj)
+            val cName = names.optString(key, "").ifBlank { names.optString(ip, "") }
+            val disp = cName.ifBlank { d.getString("rawName") }
+            val isTr = if (trusted.has(key)) trusted.getBoolean(key) else (d.getBoolean("isGateway") || d.getBoolean("isThisDevice"))
             val type = when {
                 d.getBoolean("isGateway") -> "ROUTER"
-                disp.lowercase().let { it.contains("phone") || it.contains("galaxy") || it.contains("redmi") || it.contains("vivo") || it.contains("oppo") } -> "PHONE"
+                disp.lowercase().let { it.contains("phone") || it.contains("galaxy") || it.contains("redmi") || it.contains("vivo") || it.contains("oppo") || it.contains("iphone") } -> "PHONE"
                 disp.lowercase().let { it.contains("pc") || it.contains("laptop") || it.contains("mac") } -> "COMPUTER"
                 disp.lowercase().contains("tv") -> "TV"
                 else -> "OTHER"
             }
-            val lat = d.getLong("latency")
-            d.put("key", ip); d.put("customName", cName); d.put("displayName", disp); d.put("type", type)
-            d.put("trusted", isTr); d.put("quality", when { lat <= 25 -> "Fast"; lat <= 80 -> "Good"; else -> "Busy" })
+            d.put("key", key); d.put("customName", cName); d.put("displayName", disp); d.put("type", type)
+            d.put("trusted", isTr); d.put("quality", mac.takeIf { it.contains(":") } ?: "Online")
             d.put("duration", fmtDur((now - sObj.getLong("first")) / 1000))
             d.put("firstSeenStr", tf.format(Date(sObj.getLong("first"))))
-            onlineMap[ip] = disp
-            history.put(ip, JSONObject().put("ip", ip).put("displayName", disp).put("type", type).put("last", now).put("lastSeenStr", tf.format(Date(now))))
+            onlineMap[key] = disp
+            history.put(key, JSONObject().put("ip", ip).put("mac", mac).put("displayName", disp).put("type", type).put("last", now).put("lastSeenStr", tf.format(Date(now))))
             arr.put(d)
         }
 
@@ -146,7 +182,7 @@ object WifiEngine {
             onlineMap.forEach { (k, v) ->
                 if (!prev.containsKey(k)) {
                     events.put(0, JSONObject().put("kind", "JOIN").put("name", v).put("time", tSec))
-                    if (sendNotif) pushAlert(ctx, "New Device Connected", "$v joined your Wi-Fi ($k)")
+                    if (sendNotif) pushAlert(ctx, "New Device Connected", "$v joined your Wi-Fi")
                 }
             }
             prev.forEach { (k, v) ->
@@ -175,10 +211,9 @@ object WifiEngine {
 
         val out = JSONObject().apply {
             put("ssid", ssid); put("localIp", lip); put("gatewayIp", gw); put("scannedAt", tSec)
-            put("linkMbps", linkMbps); put("rssi", rssi); put("sigPct", sigPct)
+            put("routerStatus", routerStatus); put("linkMbps", linkMbps); put("rssi", rssi); put("sigPct", sigPct)
             put("bgActive", prefs.getBoolean("bgActive", false))
-            put("devices", arr); put("offline", offArr); put("events", events)
-            put("vault", JSONObject(prefs.getString("vault", "{}") ?: "{}"))
+            put("devices", arr); put("offline", offArr); put("events", events); put("vault", vault)
             put("traffic", JSONObject().put("downKbps", String.format("%.1f", dKbps)).put("upKbps", String.format("%.1f", uKbps)).put("sessionMb", String.format("%.2f", sMb)))
         }
         lastResult = out; return out
@@ -193,11 +228,11 @@ class GuardService : Service() {
         val ch = "wg_bg_service"
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(ch, "Background Wi-Fi Guard", NotificationManager.IMPORTANCE_LOW))
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, ch) else Notification.Builder(this)
-        val notif = b.setContentTitle("WiFi Guard Ultimate Active").setContentText("Monitoring Wi-Fi connections in background").setSmallIcon(android.R.drawable.ic_dialog_info).build()
+        val notif = b.setContentTitle("WiFi Guard Ultimate Active").setContentText("Monitoring router connections").setSmallIcon(android.R.drawable.ic_dialog_info).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(1, notif)
         if (exec == null) {
             exec = Executors.newSingleThreadScheduledExecutor().apply {
-                scheduleWithFixedDelay({ runCatching { WifiEngine.scan(applicationContext, true) } }, 5, 18, TimeUnit.SECONDS)
+                scheduleWithFixedDelay({ runCatching { WifiEngine.scan(applicationContext, true) } }, 4, 15, TimeUnit.SECONDS)
             }
         }
         return START_STICKY
@@ -271,6 +306,7 @@ class WifiBridge(private val ctx: Context, private val web: WebView) {
 
     @JavascriptInterface fun saveVault(wName: String, wPass: String, aUser: String, aPass: String) {
         prefs.edit().putString("vault", JSONObject().put("wifiName", wName).put("wifiPass", wPass).put("adminUser", aUser).put("adminPass", aPass).toString()).apply()
+        startScan()
     }
 
     @JavascriptInterface fun openUrl(url: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }

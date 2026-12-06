@@ -107,7 +107,7 @@ document.querySelectorAll('.nav-b').forEach(b=>b.onclick=()=>{
 });
 window.onScanResult=d=>{
   devices=d.devices||[];offline=d.offline||[];events=d.events||[];gwIp=d.gatewayIp||'192.168.1.1';
-  hSsid.textContent=d.ssid||'Wi-Fi';hGw.textContent='Gateway: '+gwIp+' • '+d.scannedAt;netSub.textContent='IP: '+d.localIp;
+  hSsid.textContent=d.ssid||'Wi-Fi';hGw.textContent='Gateway: '+gwIp+' • Router: '+(d.routerStatus||'--')+' • '+d.scannedAt;netSub.textContent='IP: '+d.localIp;
   hSig.textContent=(d.sigPct||0)+'% Signal';stOn.textContent=devices.length;
   stUnk.textContent=devices.filter(x=>!x.trusted).length;stLink.textContent=(d.linkMbps||0);
   bgToggle.checked=!!d.bgActive;
@@ -139,6 +139,6 @@ mClose.onclick=()=>modalBg.classList.remove('open');
 mSaveBtn.onclick=()=>{AndroidBridge.saveDevice(activeDev.key,mNameInp.value,-1);modalBg.classList.remove('open');};
 mTrustBtn.onclick=()=>{AndroidBridge.saveDevice(activeDev.key,'',activeDev.trusted?0:1);modalBg.classList.remove('open');};
 mPortBtn.onclick=()=>{mPorts.innerHTML='<span class="sub">Scanning...</span>';AndroidBridge.scanPorts(activeDev.ip);};
-vSaveBtn.onclick=()=>{AndroidBridge.saveVault(vWifiName.value,vWifiPass.value,vAdminUser.value,vAdminPass.value);vMsg.textContent='Vault Saved!';};
+vSaveBtn.onclick=()=>{AndroidBridge.saveVault(vWifiName.value,vWifiPass.value,vAdminUser.value,vAdminPass.value);vMsg.textContent='Vault Saved! Connecting Router...';};
 doScan();setInterval(()=>doScan(),15000);
 </script></body></html>
